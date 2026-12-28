@@ -67,12 +67,13 @@ html,body{margin:0;height:100%;background:#1d4b3d;color:#17241f;font:16px/1.5 'A
     if (!/^https:\/\/[a-z0-9-]+\.googleusercontent\.com$/.test(e.origin) || !m || m.ddc !== 1 || !fromApp(e.source)) return;
     if (m.type === 'hello') {
       var t = tab.get('token'), a = local.get('token');
-      e.source.postMessage({ ddc: 1, type: 'state', token: t || a, auto: !t && !!a, id: local.get('id'), standalone: standalone, name: NAME }, e.origin);
+      e.source.postMessage({ ddc: 1, type: 'state', token: t || a, auto: !t && !!a, id: local.get('id'), ask: local.get('ask'), standalone: standalone, name: NAME }, e.origin);
     }
     if (m.type === 'save') {
       var v = String(m.token || '').slice(0, 200);
       tab.set('token', v && !m.auto ? v : ''); local.set('token', v && m.auto ? v : '');
       if (typeof m.id === 'string') local.set('id', m.id.slice(0, 50));
+      if (typeof m.ask === 'string') local.set('ask', m.ask === 'N' ? 'N' : '');
       if (!v) hide();
     }
     if (m.type === 'ready') {

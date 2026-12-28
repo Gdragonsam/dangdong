@@ -1,5 +1,5 @@
 /* 설치 페이지(겉 화면)만 저장합니다. 앱과 학교 데이터는 항상 구글에서 새로 불러옵니다. */
-var CACHE = 'ddc-shell-v1';
+var CACHE = 'ddc-shell-v2';
 var SHELL = ['./', 'index.html', 'config.js', 'manifest.webmanifest', 'icons/icon-192.png', 'icons/icon-512.png', 'icons/apple-touch-icon.png'];
 self.addEventListener('install', function (e) {
   e.waitUntil(caches.open(CACHE).then(function (c) { return c.addAll(SHELL); }).then(function () { return self.skipWaiting(); }));
