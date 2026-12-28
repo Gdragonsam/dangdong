@@ -1,0 +1,115 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>당동초</title>
+<meta name="theme-color" content="#1d4b3d">
+<meta name="robots" content="noindex">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="당동초">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" type="image/png" sizes="32x32" href="icons/favicon-32.png">
+<link rel="apple-touch-icon" sizes="180x180" href="icons/apple-touch-icon.png">
+<style>
+*{box-sizing:border-box}
+html,body{margin:0;height:100%;background:#1d4b3d;color:#17241f;font:16px/1.5 'Apple SD Gothic Neo','Malgun Gothic',system-ui,sans-serif;word-break:keep-all}
+#app{position:fixed;left:0;right:0;top:env(safe-area-inset-top);bottom:0;width:100%;height:calc(100% - env(safe-area-inset-top));border:0;background:#fff}
+#splash{position:fixed;inset:0;display:grid;align-content:center;justify-items:center;gap:14px;background:#fff;padding:24px;text-align:center}
+#splash img{width:96px;height:96px;border-radius:23%}#splash p{margin:0}
+[hidden]{display:none!important}
+#sheet{position:fixed;left:12px;right:12px;bottom:calc(12px + env(safe-area-inset-bottom));max-width:480px;margin:auto;background:#fff;border:2px solid #1d4b3d;border-radius:16px;padding:16px;box-shadow:0 10px 36px #0005}
+#sheet h2{margin:0;font-size:18px}#sheet ol{margin:10px 0 0;padding-left:22px}#sheet li{padding:4px 0}
+#sheet svg{width:20px;height:20px;vertical-align:-4px;fill:none;stroke:#1d4b3d;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.b{display:flex;gap:8px;flex-wrap:wrap;margin-top:14px}
+.b button,.b a{min-height:46px;border:0;border-radius:8px;padding:8px 14px;font:inherit;font-weight:600;background:#e8efeb;color:#17241f;text-decoration:none;display:grid;place-items:center;cursor:pointer}
+.b .p{flex:1 0 100%;background:#1d4b3d;color:#fff}
+</style>
+</head>
+<body>
+<div id="splash"><img src="icons/icon-192.png" alt=""><p id="msg">여는 중…</p></div>
+<iframe id="app" title="당동초" allow="clipboard-write" hidden></iframe>
+<div id="sheet" role="dialog" aria-labelledby="st" hidden><h2 id="st"></h2><ol id="steps"></ol><div class="b" id="btns"></div></div>
+<script src="config.js"></script>
+<script>
+(function () {
+  'use strict';
+  var NAME = '당동초';
+  var $ = function (id) { return document.getElementById(id); };
+  var local = { get: function (k) { try { return localStorage.getItem('ddc.' + k) || ''; } catch (e) { return ''; } }, set: function (k, v) { try { if (v) localStorage.setItem('ddc.' + k, v); else localStorage.removeItem('ddc.' + k); } catch (e) {} } };
+  var tab = { get: function (k) { try { return sessionStorage.getItem('ddc.' + k) || ''; } catch (e) { return ''; } }, set: function (k, v) { try { if (v) sessionStorage.setItem('ddc.' + k, v); else sessionStorage.removeItem('ddc.' + k); } catch (e) {} } };
+  var ua = navigator.userAgent;
+  var ios = /iPhone|iPad|iPod/i.test(ua) || (/Macintosh/i.test(ua) && navigator.maxTouchPoints > 1), android = /Android/i.test(ua);
+  var kakao = /KAKAOTALK/i.test(ua), inApp = kakao || /(NAVER|Instagram|FBAN|FBAV|Line\/|Band\/|DaumApps)/i.test(ua);
+  var standalone = matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
+  var frame = $('app'), deferred = null, wanted = false;
+
+  function rename(n) {
+    n = String(n || '').slice(0, 30); if (!n) return;
+    document.title = n; frame.title = n;
+    document.querySelector('meta[name=apple-mobile-web-app-title]').content = n;
+  }
+  rename(local.get('name'));
+
+  if (!/^https:\/\/script\.google\.com\/[^\s"']+\/exec$/.test(window.EXEC_URL || '')) { $('msg').textContent = '아직 준비 중입니다. config.js에 웹앱 주소를 넣어 주세요.'; return; }
+  frame.src = EXEC_URL;
+  frame.addEventListener('load', function () { $('splash').hidden = true; frame.hidden = false; });
+  if ('serviceWorker' in navigator) addEventListener('load', function () { navigator.serviceWorker.register('sw.js').catch(function () {}); });
+
+  /* 이 페이지가 띄운 구글 화면에서 온 신호만 받습니다 */
+  function fromApp(w) {
+    try { for (var i = 0; w && w !== w.parent && i < 6; i++) { if (w.parent === window) return w === frame.contentWindow; w = w.parent; } } catch (e) {}
+    return false;
+  }
+  addEventListener('message', function (e) {
+    var m = e.data;
+    if (!/^https:\/\/[a-z0-9-]+\.googleusercontent\.com$/.test(e.origin) || !m || m.ddc !== 1 || !fromApp(e.source)) return;
+    if (m.type === 'hello') {
+      var t = tab.get('token'), a = local.get('token');
+      e.source.postMessage({ ddc: 1, type: 'state', token: t || a, auto: !t && !!a, id: local.get('id'), standalone: standalone, name: NAME }, e.origin);
+    }
+    if (m.type === 'save') {
+      var v = String(m.token || '').slice(0, 200);
+      tab.set('token', v && !m.auto ? v : ''); local.set('token', v && m.auto ? v : '');
+      if (typeof m.id === 'string') local.set('id', m.id.slice(0, 50));
+      if (!v) hide();
+    }
+    if (m.type === 'ready') {
+      local.set('name', m.name); rename(m.name);
+      if (m.installed) local.set('installed', 'Y');
+      if (!quiet()) { wanted = true; setTimeout(function () { if (wanted) show(); }, android ? 1200 : 0); }
+    }
+    if (m.type === 'install') show();
+  });
+
+  /* ── 설치 안내 ── */
+  if (standalone) local.set('installed', 'Y');
+  function quiet() { return standalone || (!ios && !android) || local.get('installed') === 'Y' || Date.now() - Number(local.get('later') || 0) < 7 * 864e5; }
+  function hide() { $('sheet').hidden = true; wanted = false; }
+  function button(label, fn, cls) { var b = document.createElement('button'); b.textContent = label; b.className = cls || ''; b.onclick = fn; $('btns').appendChild(b); }
+  function show() {
+    var share = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12M8 7l4-4 4 4M5 12v9h14v-9"/></svg>', s;
+    $('btns').textContent = ''; $('st').textContent = '홈 화면에 ' + document.title + ' 설치';
+    if (inApp) {
+      var br = ios ? '사파리로' : '크롬으로';
+      $('st').textContent = '먼저 ' + br + ' 열어 주세요';
+      s = [(kakao ? '카카오톡' : '이 앱') + ' 안에서는 설치할 수 없습니다', kakao ? '아래 단추를 누르세요' : '메뉴에서 <b>다른 브라우저로 열기</b>를 누르세요'];
+      if (kakao) { var a = document.createElement('a'); a.className = 'p'; a.textContent = br + ' 열기'; a.href = 'kakaotalk://web/openExternal?url=' + encodeURIComponent(location.origin + location.pathname); $('btns').appendChild(a); s.push('안 열리면 메뉴에서 <b>다른 브라우저로 열기</b>를 누르세요'); }
+    } else if (ios) s = [share + ' <b>공유</b> 단추를 누르세요', '<b>홈 화면에 추가</b>를 누르세요', '오른쪽 위 <b>추가</b>를 누르세요'];
+    else if (deferred) {
+      s = [];
+      button('홈 화면에 설치', function () { var d = deferred; deferred = null; d.prompt(); d.userChoice.then(function (r) { if (r.outcome === 'accepted') local.set('installed', 'Y'); hide(); }); }, 'p');
+    } else s = /SamsungBrowser/i.test(ua) ? ['아래쪽 <b>≡</b>를 누르세요', '<b>현재 페이지 추가</b>, <b>홈 화면</b>을 차례로 누르세요'] : ['오른쪽 위 <b>⋮</b>를 누르세요', '<b>홈 화면에 추가</b>를 누르세요'];
+    $('steps').innerHTML = s.map(function (x) { return '<li>' + x + '</li>'; }).join('');
+    button('이미 설치했어요', function () { local.set('installed', 'Y'); hide(); });
+    button('나중에', function () { local.set('later', String(Date.now())); hide(); });
+    $('sheet').hidden = false;
+  }
+  addEventListener('beforeinstallprompt', function (e) { e.preventDefault(); deferred = e; if (!$('sheet').hidden) show(); });
+  addEventListener('appinstalled', function () { local.set('installed', 'Y'); hide(); });
+  if (inApp && !quiet()) show();
+})();
+</script>
+</body>
+</html>
